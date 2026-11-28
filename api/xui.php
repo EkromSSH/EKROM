@@ -277,9 +277,10 @@ function xui_build_client_config_link($server, $uuid, $displayName, $inbound = n
 
     $inboundRemark = trim($inbound['remark'] ?? '');
     if ($inboundRemark !== '') {
-        if (!preg_match('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]/iu', $remark) && stripos($remark, $inboundRemark) !== 0) {
-            $remark = "{$inboundRemark} {$remark}";
+        while (preg_match('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]*/iu', $remark)) {
+            $remark = preg_replace('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]*/iu', '', $remark);
         }
+        $remark = "{$inboundRemark}-" . trim($remark);
     }
     // ลบขีดล่าง (_) ออกทั้งหมด ให้เป็นช่องว่าง
     $remark = str_replace('_', ' ', $remark);
@@ -403,7 +404,7 @@ function xui_build_client_config_link($server, $uuid, $displayName, $inbound = n
 
         if ($network === 'ws') {
             $params['path'] = $path ?: '/';
-            $wsH = $bugHost ?: ($wsHost ?: $targetAddress);
+            $wsH = !empty($wsHost) ? $wsHost : $bugHost;
             if ($wsH !== '') $params['host'] = $wsH;
         } elseif ($network === 'grpc') {
             $params['serviceName'] = $grpcSettings['serviceName'] ?? 'grpc';
@@ -470,7 +471,7 @@ function xui_build_client_config_link($server, $uuid, $displayName, $inbound = n
         $params['type'] = $network;
         if ($network === 'ws') {
             $params['path'] = $path ?: '/';
-            $wsH = $bugHost ?: ($wsHost ?: $targetAddress);
+            $wsH = !empty($wsHost) ? $wsHost : $bugHost;
             if ($wsH !== '') $params['host'] = $wsH;
         } elseif ($network === 'grpc') {
             $params['serviceName'] = $grpcSettings['serviceName'] ?? 'grpc';
@@ -575,8 +576,8 @@ function xui_add_client($server, $uuid, $email, $expiryTimeStr, $displayName = '
 
     $inboundRemark = trim($inbound['remark'] ?? '');
     if ($inboundRemark !== '') {
-        if (!preg_match('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]/iu', $displayName) && stripos($displayName, $inboundRemark) !== 0) {
-            $displayName = "{$inboundRemark} {$displayName}";
+        while (preg_match('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]*/iu', $displayName)) {
+            $displayName = preg_replace('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]*/iu', '', $displayName);
         }
     }
     // ลบขีดล่าง (_) ออกทั้งหมด ให้เป็นช่องว่าง
@@ -666,6 +667,15 @@ function xui_add_client($server, $uuid, $email, $expiryTimeStr, $displayName = '
         }
     }
 
+    $linkRemark = $displayName ?: $server['name'];
+    $inboundRemark = trim($inbound['remark'] ?? '');
+    if ($inboundRemark !== '') {
+        while (preg_match('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]*/iu', $linkRemark)) {
+            $linkRemark = preg_replace('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]*/iu', '', $linkRemark);
+        }
+        $linkRemark = "{$inboundRemark}-" . trim($linkRemark);
+    }
+
     if (empty($configLink)) {
         $configLink = xui_build_client_config_link($server, $uuid, $displayName ?: $server['name'], $inbound);
     }
@@ -678,7 +688,7 @@ function xui_add_client($server, $uuid, $email, $expiryTimeStr, $displayName = '
         'email' => $finalEmail,
         'config_link' => $configLink,
         'protocol' => $actualProtocol,
-        'display_name' => $displayName
+        'display_name' => $linkRemark
     ];
 }
 

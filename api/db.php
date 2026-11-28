@@ -174,12 +174,12 @@ function build_vpn_display_name($serverName, $expiryTime, $customName = '', $pre
             $cleanCustom = preg_replace('/^' . preg_quote($prefix, '/') . '[\s\-_]*/iu', '', $cleanCustom);
         }
         if ($cleanCustom !== '') {
-            $baseName = ($prefix !== '' ? "{$prefix} " : "") . "{$cleanCustom} {$cleanServer}";
+            $baseName = "{$cleanCustom} {$cleanServer}";
         } else {
-            $baseName = ($prefix !== '' ? "{$prefix} " : "") . $cleanServer;
+            $baseName = $cleanServer;
         }
     } else {
-        $baseName = ($prefix !== '' ? "{$prefix} " : "") . $cleanServer;
+        $baseName = $cleanServer;
     }
 
     $baseName = str_replace('_', ' ', $baseName);
@@ -203,11 +203,8 @@ function format_vpn_config_name($baseName, $expiryTime) {
         $cleanName = 'VPN';
     }
     $expTs = is_numeric($expiryTime) ? (int)$expiryTime : strtotime((string)$expiryTime);
-    if (!$expTs) {
-        return $cleanName;
-    }
-    $expFormatted = date('d-m-Y|H:i:s', $expTs);
-    return "{$cleanName}|หมดอายุ|{$expFormatted}";
+    // ตามคำขอผู้ใช้: เอาส่วน |หมดอายุ| และเวลา ออกเพื่อให้ชื่อไฟล์สะอาด ไม่หลุด ไม่พัง และเสถียร
+    return $cleanName;
 }
 
 function update_config_link_remark($configLink, $newDisplayName, $protocol = '') {
