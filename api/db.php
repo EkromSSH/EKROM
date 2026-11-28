@@ -146,7 +146,7 @@ function format_bytes($bytes) {
  * รูปแบบเมื่อลูกค้าใส่ชื่อกำกับ: customName serverName|หมดอายุ|dd-mm-yyyy|hh:ii:ss
  * รูปแบบเมื่อไม่ใส่ชื่อกำกับ: serverName|หมดอายุ|dd-mm-yyyy|hh:ii:ss
  */
-function build_vpn_display_name($serverName, $expiryTime, $customName = '') {
+function build_vpn_display_name($serverName, $expiryTime, $customName = '', $prefix = '') {
     $cleanServer = trim((string)$serverName);
     // ลบธงที่ซ้ำซ้อนกันออก เช่น 🇹🇭🇹🇭 -> 🇹🇭
     $cleanServer = preg_replace('/([\x{1F1E6}-\x{1F1FF}]{2})\s*(?:[\x{1F1E6}-\x{1F1FF}]{2})+/u', '$1', $cleanServer);
@@ -156,18 +156,26 @@ function build_vpn_display_name($serverName, $expiryTime, $customName = '') {
         $cleanServer = 'VPN';
     }
 
+    $prefix = trim((string)$prefix);
+    if ($prefix !== '') {
+        $cleanServer = preg_replace('/^' . preg_quote($prefix, '/') . '[\s\-_]*/iu', '', $cleanServer);
+    }
+
     $customName = trim((string)$customName);
     if ($customName !== '') {
         // ลบวงเล็บครอบเดิมออกถ้าผู้ใช้พิมพ์วงเล็บมา เช่น (สมมุติ) หรือ [สมมุติ]
         $cleanCustom = trim($customName, "()[] \t\n\r\0\x0B");
         $cleanCustom = preg_replace('/([\x{1F1E6}-\x{1F1FF}]{2})\s*(?:[\x{1F1E6}-\x{1F1FF}]{2})+/u', '$1', $cleanCustom);
+        if ($prefix !== '') {
+            $cleanCustom = preg_replace('/^' . preg_quote($prefix, '/') . '[\s\-_]*/iu', '', $cleanCustom);
+        }
         if ($cleanCustom !== '') {
-            $baseName = "{$cleanCustom} {$cleanServer}";
+            $baseName = ($prefix !== '' ? "{$prefix} " : "") . "{$cleanCustom} {$cleanServer}";
         } else {
-            $baseName = $cleanServer;
+            $baseName = ($prefix !== '' ? "{$prefix} " : "") . $cleanServer;
         }
     } else {
-        $baseName = $cleanServer;
+        $baseName = ($prefix !== '' ? "{$prefix} " : "") . $cleanServer;
     }
 
     $baseName = preg_replace('/([\x{1F1E6}-\x{1F1FF}]{2})\s*(?:[\x{1F1E6}-\x{1F1FF}]{2})+/u', '$1', $baseName);
@@ -1020,6 +1028,9 @@ function process_vpn_creation($user, $serverId, $packageVal = '30', $customName 
         }
         $xuiEmail = $xuiRes['email'];
         $configLink = $xuiRes['config_link'];
+        if (!empty($xuiRes['display_name'])) {
+            $displayName = $xuiRes['display_name'];
+        }
     } elseif ($isSsh) {
         if ($sshUser === '') $sshUser = 'u' . strtolower(bin2hex(random_bytes(3)));
         if ($sshPass === '') $sshPass = (string)rand(100000, 999999);

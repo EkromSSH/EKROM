@@ -275,6 +275,13 @@ function xui_build_client_config_link($server, $uuid, $displayName, $inbound = n
     if ($protocol === 'v2ray') $protocol = 'vmess';
     $remark = $displayName ?: ($server['name'] ?? 'VPN');
 
+    $inboundRemark = trim($inbound['remark'] ?? '');
+    if ($inboundRemark !== '') {
+        if (!preg_match('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]/iu', $remark) && stripos($remark, $inboundRemark) !== 0) {
+            $remark = "{$inboundRemark} {$remark}";
+        }
+    }
+
     $streamSettings = [];
     if (!empty($inbound['streamSettings'])) {
         $streamSettings = is_array($inbound['streamSettings']) ? $inbound['streamSettings'] : json_decode($inbound['streamSettings'], true);
@@ -554,6 +561,20 @@ function xui_add_client($server, $uuid, $email, $expiryTimeStr, $displayName = '
     $inboundId = (int)($server['inbound_id'] ?: 1);
     $expiryMs = strtotime($expiryTimeStr) * 1000;
 
+    // Fetch inbound settings early to determine actual protocol, ensure full config parameters, and get Inbound Remark
+    $inbound = null;
+    $inbRes = xui_request($server, '/panel/api/inbounds/get/' . $inboundId, 'GET');
+    if (!empty($inbRes['data']['success']) && !empty($inbRes['data']['obj'])) {
+        $inbound = $inbRes['data']['obj'];
+    }
+
+    $inboundRemark = trim($inbound['remark'] ?? '');
+    if ($inboundRemark !== '') {
+        if (!preg_match('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]/iu', $displayName) && stripos($displayName, $inboundRemark) !== 0) {
+            $displayName = "{$inboundRemark} {$displayName}";
+        }
+    }
+
     $baseName = !empty($displayName) ? $displayName : $email;
     $targetEmail = xui_make_client_email($baseName);
     $finalEmail = $targetEmail;
@@ -627,11 +648,12 @@ function xui_add_client($server, $uuid, $email, $expiryTimeStr, $displayName = '
         }
     }
 
-    // Always fetch inbound settings to determine actual protocol and ensure full config parameters
-    $inbound = null;
-    $inbRes = xui_request($server, '/panel/api/inbounds/get/' . $inboundId, 'GET');
-    if (!empty($inbRes['data']['success']) && !empty($inbRes['data']['obj'])) {
-        $inbound = $inbRes['data']['obj'];
+    // If inbound was not fetched yet, fetch it to ensure full config parameters
+    if ($inbound === null) {
+        $inbRes = xui_request($server, '/panel/api/inbounds/get/' . $inboundId, 'GET');
+        if (!empty($inbRes['data']['success']) && !empty($inbRes['data']['obj'])) {
+            $inbound = $inbRes['data']['obj'];
+        }
     }
 
     if (empty($configLink)) {
@@ -645,7 +667,8 @@ function xui_add_client($server, $uuid, $email, $expiryTimeStr, $displayName = '
         'success' => true,
         'email' => $finalEmail,
         'config_link' => $configLink,
-        'protocol' => $actualProtocol
+        'protocol' => $actualProtocol,
+        'display_name' => $displayName
     ];
 }
 
