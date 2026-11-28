@@ -217,17 +217,17 @@ function xui_make_client_email($displayName, $defaultPrefix = 'VPN') {
     if ($clean === '') {
         $clean = $defaultPrefix;
     }
-    // ลบช่องว่างและขีดล่างรอบเครื่องหมาย | เพื่อไม่ให้แสดง _|_ หรือ _| ใน X-UI
-    $clean = preg_replace('/[\s_]*\|[\s_]*/u', '|', $clean);
-    // แปลงตัวคั่นระหว่างวันที่และเวลา (ช่องว่าง หรือ ขีดล่าง) ให้เป็น | เช่น 15-10-2026_23:59:59 -> 15-10-2026|23:59:59
-    $clean = preg_replace('/(\d{2,4}[-\/]\d{2}[-\/]\d{2,4})[\s_]+(\d{2}:\d{2}(?::\d{2})?)/u', '$1|$2', $clean);
-    // In new 3x-ui / Xray validator, all whitespace (unicode.IsSpace including \u{00A0}) and '/' or '\' are forbidden
-    $clean = str_replace(['/', '\\'], '_', $clean);
-    $clean = preg_replace('/\s+/u', '_', $clean);
-    // เก็บตกไม่ให้มีขีดล่าง (_) ติดกับเครื่องหมาย |
-    $clean = preg_replace('/_+(\|)/u', '|', $clean);
-    $clean = preg_replace('/(\|)_+/u', '|', $clean);
-    return $clean;
+    // ลบเครื่องหมายขีดล่าง (_) ออกทั้งหมด ให้เป็นช่องว่าง
+    $clean = str_replace('_', ' ', $clean);
+    // ลบ slash และ backslash ออก
+    $clean = str_replace(['/', '\\'], '', $clean);
+    // แปลงตัวคั่นระหว่างวันที่และเวลาให้เป็น | เช่น 15-10-2026 23:59:59 -> 15-10-2026|23:59:59
+    $clean = preg_replace('/(\d{2,4}[-\/]\d{2}[-\/]\d{2,4})\s+(\d{2}:\d{2}(?::\d{2})?)/u', '$1|$2', $clean);
+    // ยุบช่องว่างซ้ำซ้อนให้เหลือช่องว่างเดียว
+    $clean = preg_replace('/\s+/u', ' ', $clean);
+    // ลบช่องว่างรอบเครื่องหมาย | เพื่อไม่ให้แสดง " | "
+    $clean = preg_replace('/\s*\|\s*/u', '|', $clean);
+    return trim($clean);
 }
 
 function xui_get_target_address($server) {
@@ -281,6 +281,11 @@ function xui_build_client_config_link($server, $uuid, $displayName, $inbound = n
             $remark = "{$inboundRemark} {$remark}";
         }
     }
+    // ลบขีดล่าง (_) ออกทั้งหมด ให้เป็นช่องว่าง
+    $remark = str_replace('_', ' ', $remark);
+    $remark = preg_replace('/\s+/u', ' ', $remark);
+    $remark = preg_replace('/\s*\|\s*/u', '|', $remark);
+    $remark = trim($remark);
 
     $streamSettings = [];
     if (!empty($inbound['streamSettings'])) {
@@ -574,6 +579,11 @@ function xui_add_client($server, $uuid, $email, $expiryTimeStr, $displayName = '
             $displayName = "{$inboundRemark} {$displayName}";
         }
     }
+    // ลบขีดล่าง (_) ออกทั้งหมด ให้เป็นช่องว่าง
+    $displayName = str_replace('_', ' ', $displayName);
+    $displayName = preg_replace('/\s+/u', ' ', $displayName);
+    $displayName = preg_replace('/\s*\|\s*/u', '|', $displayName);
+    $displayName = trim($displayName);
 
     $baseName = !empty($displayName) ? $displayName : $email;
     $targetEmail = xui_make_client_email($baseName);
@@ -626,7 +636,7 @@ function xui_add_client($server, $uuid, $email, $expiryTimeStr, $displayName = '
         $msg = $res['data']['msg'] ?? $res['error'] ?? '';
         if ((stripos($msg, 'already in use') !== false || stripos($msg, 'duplicate') !== false) && $attempt < $maxAttempts) {
             $attempt++;
-            $finalEmail = $targetEmail . "_#" . $attempt;
+            $finalEmail = $targetEmail . " #" . $attempt;
             continue;
         }
 

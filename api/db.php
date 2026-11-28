@@ -148,6 +148,8 @@ function format_bytes($bytes) {
  */
 function build_vpn_display_name($serverName, $expiryTime, $customName = '', $prefix = '') {
     $cleanServer = trim((string)$serverName);
+    // ลบขีดล่าง (_) ออกทั้งหมด ให้เป็นช่องว่าง
+    $cleanServer = str_replace('_', ' ', $cleanServer);
     // ลบธงที่ซ้ำซ้อนกันออก เช่น 🇹🇭🇹🇭 -> 🇹🇭
     $cleanServer = preg_replace('/([\x{1F1E6}-\x{1F1FF}]{2})\s*(?:[\x{1F1E6}-\x{1F1FF}]{2})+/u', '$1', $cleanServer);
     // ลบส่วน (หมดอายุ ...) หรือ |หมดอายุ|... หรือ _|_หมดอายุ_|... เดิมออกถ้ามี
@@ -158,6 +160,7 @@ function build_vpn_display_name($serverName, $expiryTime, $customName = '', $pre
 
     $prefix = trim((string)$prefix);
     if ($prefix !== '') {
+        $prefix = str_replace('_', ' ', $prefix);
         $cleanServer = preg_replace('/^' . preg_quote($prefix, '/') . '[\s\-_]*/iu', '', $cleanServer);
     }
 
@@ -165,6 +168,7 @@ function build_vpn_display_name($serverName, $expiryTime, $customName = '', $pre
     if ($customName !== '') {
         // ลบวงเล็บครอบเดิมออกถ้าผู้ใช้พิมพ์วงเล็บมา เช่น (สมมุติ) หรือ [สมมุติ]
         $cleanCustom = trim($customName, "()[] \t\n\r\0\x0B");
+        $cleanCustom = str_replace('_', ' ', $cleanCustom);
         $cleanCustom = preg_replace('/([\x{1F1E6}-\x{1F1FF}]{2})\s*(?:[\x{1F1E6}-\x{1F1FF}]{2})+/u', '$1', $cleanCustom);
         if ($prefix !== '') {
             $cleanCustom = preg_replace('/^' . preg_quote($prefix, '/') . '[\s\-_]*/iu', '', $cleanCustom);
@@ -178,7 +182,9 @@ function build_vpn_display_name($serverName, $expiryTime, $customName = '', $pre
         $baseName = ($prefix !== '' ? "{$prefix} " : "") . $cleanServer;
     }
 
+    $baseName = str_replace('_', ' ', $baseName);
     $baseName = preg_replace('/([\x{1F1E6}-\x{1F1FF}]{2})\s*(?:[\x{1F1E6}-\x{1F1FF}]{2})+/u', '$1', $baseName);
+    $baseName = preg_replace('/\s+/u', ' ', $baseName);
 
     return format_vpn_config_name($baseName, $expiryTime);
 }
@@ -189,6 +195,10 @@ function format_vpn_config_name($baseName, $expiryTime) {
     if (preg_match('/^\(\s*(.*?)\s*\)\s*(.*)$/u', $cleanName, $m)) {
         $cleanName = "{$m[1]} {$m[2]}";
     }
+    // ลบขีดล่าง (_) ออกทั้งหมด ให้เป็นช่องว่าง
+    $cleanName = str_replace('_', ' ', $cleanName);
+    $cleanName = preg_replace('/\s+/u', ' ', $cleanName);
+    $cleanName = trim($cleanName);
     if ($cleanName === '') {
         $cleanName = 'VPN';
     }
