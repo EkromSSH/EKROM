@@ -146,10 +146,8 @@ function format_bytes($bytes) {
  * รูปแบบเมื่อลูกค้าใส่ชื่อกำกับ: customName serverName|หมดอายุ|dd-mm-yyyy|hh:ii:ss
  * รูปแบบเมื่อไม่ใส่ชื่อกำกับ: serverName|หมดอายุ|dd-mm-yyyy|hh:ii:ss
  */
-function build_vpn_display_name($serverName, $expiryTime, $customName = '', $prefix = '') {
+function build_vpn_display_name($serverName, $expiryTime, $customName = '') {
     $cleanServer = trim((string)$serverName);
-    // ลบขีดล่าง (_) ออกทั้งหมด ให้เป็นช่องว่าง
-    $cleanServer = str_replace('_', ' ', $cleanServer);
     // ลบธงที่ซ้ำซ้อนกันออก เช่น 🇹🇭🇹🇭 -> 🇹🇭
     $cleanServer = preg_replace('/([\x{1F1E6}-\x{1F1FF}]{2})\s*(?:[\x{1F1E6}-\x{1F1FF}]{2})+/u', '$1', $cleanServer);
     // ลบส่วน (หมดอายุ ...) หรือ |หมดอายุ|... หรือ _|_หมดอายุ_|... เดิมออกถ้ามี
@@ -158,21 +156,11 @@ function build_vpn_display_name($serverName, $expiryTime, $customName = '', $pre
         $cleanServer = 'VPN';
     }
 
-    $prefix = trim((string)$prefix);
-    if ($prefix !== '') {
-        $prefix = str_replace('_', ' ', $prefix);
-        $cleanServer = preg_replace('/^' . preg_quote($prefix, '/') . '[\s\-_]*/iu', '', $cleanServer);
-    }
-
     $customName = trim((string)$customName);
     if ($customName !== '') {
         // ลบวงเล็บครอบเดิมออกถ้าผู้ใช้พิมพ์วงเล็บมา เช่น (สมมุติ) หรือ [สมมุติ]
         $cleanCustom = trim($customName, "()[] \t\n\r\0\x0B");
-        $cleanCustom = str_replace('_', ' ', $cleanCustom);
         $cleanCustom = preg_replace('/([\x{1F1E6}-\x{1F1FF}]{2})\s*(?:[\x{1F1E6}-\x{1F1FF}]{2})+/u', '$1', $cleanCustom);
-        if ($prefix !== '') {
-            $cleanCustom = preg_replace('/^' . preg_quote($prefix, '/') . '[\s\-_]*/iu', '', $cleanCustom);
-        }
         if ($cleanCustom !== '') {
             $baseName = "{$cleanCustom} {$cleanServer}";
         } else {
@@ -182,9 +170,7 @@ function build_vpn_display_name($serverName, $expiryTime, $customName = '', $pre
         $baseName = $cleanServer;
     }
 
-    $baseName = str_replace('_', ' ', $baseName);
     $baseName = preg_replace('/([\x{1F1E6}-\x{1F1FF}]{2})\s*(?:[\x{1F1E6}-\x{1F1FF}]{2})+/u', '$1', $baseName);
-    $baseName = preg_replace('/\s+/u', ' ', $baseName);
 
     return format_vpn_config_name($baseName, $expiryTime);
 }
@@ -195,16 +181,15 @@ function format_vpn_config_name($baseName, $expiryTime) {
     if (preg_match('/^\(\s*(.*?)\s*\)\s*(.*)$/u', $cleanName, $m)) {
         $cleanName = "{$m[1]} {$m[2]}";
     }
-    // ลบขีดล่าง (_) ออกทั้งหมด ให้เป็นช่องว่าง
-    $cleanName = str_replace('_', ' ', $cleanName);
-    $cleanName = preg_replace('/\s+/u', ' ', $cleanName);
-    $cleanName = trim($cleanName);
     if ($cleanName === '') {
         $cleanName = 'VPN';
     }
     $expTs = is_numeric($expiryTime) ? (int)$expiryTime : strtotime((string)$expiryTime);
-    // ตามคำขอผู้ใช้: เอาส่วน |หมดอายุ| และเวลา ออกเพื่อให้ชื่อไฟล์สะอาด ไม่หลุด ไม่พัง และเสถียร
-    return $cleanName;
+    if (!$expTs) {
+        return $cleanName;
+    }
+    $expFormatted = date('d-m-Y|H:i:s', $expTs);
+    return "{$cleanName}|หมดอายุ|{$expFormatted}";
 }
 
 function update_config_link_remark($configLink, $newDisplayName, $protocol = '') {
@@ -1035,9 +1020,6 @@ function process_vpn_creation($user, $serverId, $packageVal = '30', $customName 
         }
         $xuiEmail = $xuiRes['email'];
         $configLink = $xuiRes['config_link'];
-        if (!empty($xuiRes['display_name'])) {
-            $displayName = $xuiRes['display_name'];
-        }
     } elseif ($isSsh) {
         if ($sshUser === '') $sshUser = 'u' . strtolower(bin2hex(random_bytes(3)));
         if ($sshPass === '') $sshPass = (string)rand(100000, 999999);

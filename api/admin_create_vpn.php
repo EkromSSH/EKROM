@@ -46,9 +46,6 @@ if ($isXui) {
     }
     $xuiEmail = $xuiRes['email'];
     $configLink = $xuiRes['config_link'];
-    if (!empty($xuiRes['display_name'])) {
-        $displayName = $xuiRes['display_name'];
-    }
     $protocol = !empty($xuiRes['protocol']) ? $xuiRes['protocol'] : ($server['protocol'] ?: 'vmess');
     $sshUser = null;
     $sshPass = null;

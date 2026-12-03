@@ -217,17 +217,17 @@ function xui_make_client_email($displayName, $defaultPrefix = 'VPN') {
     if ($clean === '') {
         $clean = $defaultPrefix;
     }
-    // ลบเครื่องหมายขีดล่าง (_) ออกทั้งหมด ให้เป็นช่องว่าง
-    $clean = str_replace('_', ' ', $clean);
-    // ลบ slash และ backslash ออก
-    $clean = str_replace(['/', '\\'], '', $clean);
-    // แปลงตัวคั่นระหว่างวันที่และเวลาให้เป็น | เช่น 15-10-2026 23:59:59 -> 15-10-2026|23:59:59
-    $clean = preg_replace('/(\d{2,4}[-\/]\d{2}[-\/]\d{2,4})\s+(\d{2}:\d{2}(?::\d{2})?)/u', '$1|$2', $clean);
-    // ยุบช่องว่างซ้ำซ้อนให้เหลือช่องว่างเดียว
-    $clean = preg_replace('/\s+/u', ' ', $clean);
-    // ลบช่องว่างรอบเครื่องหมาย | เพื่อไม่ให้แสดง " | "
-    $clean = preg_replace('/\s*\|\s*/u', '|', $clean);
-    return trim($clean);
+    // ลบช่องว่างและขีดล่างรอบเครื่องหมาย | เพื่อไม่ให้แสดง _|_ หรือ _| ใน X-UI
+    $clean = preg_replace('/[\s_]*\|[\s_]*/u', '|', $clean);
+    // แปลงตัวคั่นระหว่างวันที่และเวลา (ช่องว่าง หรือ ขีดล่าง) ให้เป็น | เช่น 15-10-2026_23:59:59 -> 15-10-2026|23:59:59
+    $clean = preg_replace('/(\d{2,4}[-\/]\d{2}[-\/]\d{2,4})[\s_]+(\d{2}:\d{2}(?::\d{2})?)/u', '$1|$2', $clean);
+    // In new 3x-ui / Xray validator, all whitespace (unicode.IsSpace including \u{00A0}) and '/' or '\' are forbidden
+    $clean = str_replace(['/', '\\'], '_', $clean);
+    $clean = preg_replace('/\s+/u', '_', $clean);
+    // เก็บตกไม่ให้มีขีดล่าง (_) ติดกับเครื่องหมาย |
+    $clean = preg_replace('/_+(\|)/u', '|', $clean);
+    $clean = preg_replace('/(\|)_+/u', '|', $clean);
+    return $clean;
 }
 
 function xui_get_target_address($server) {
@@ -274,19 +274,6 @@ function xui_build_client_config_link($server, $uuid, $displayName, $inbound = n
     $protocol = strtolower(trim($inbound['protocol'] ?? ($server['protocol'] ?? 'vmess')));
     if ($protocol === 'v2ray') $protocol = 'vmess';
     $remark = $displayName ?: ($server['name'] ?? 'VPN');
-
-    $inboundRemark = trim($inbound['remark'] ?? '');
-    if ($inboundRemark !== '') {
-        while (preg_match('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]*/iu', $remark)) {
-            $remark = preg_replace('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]*/iu', '', $remark);
-        }
-        $remark = "{$inboundRemark}-" . trim($remark);
-    }
-    // ลบขีดล่าง (_) ออกทั้งหมด ให้เป็นช่องว่าง
-    $remark = str_replace('_', ' ', $remark);
-    $remark = preg_replace('/\s+/u', ' ', $remark);
-    $remark = preg_replace('/\s*\|\s*/u', '|', $remark);
-    $remark = trim($remark);
 
     $streamSettings = [];
     if (!empty($inbound['streamSettings'])) {
@@ -404,7 +391,7 @@ function xui_build_client_config_link($server, $uuid, $displayName, $inbound = n
 
         if ($network === 'ws') {
             $params['path'] = $path ?: '/';
-            $wsH = !empty($wsHost) ? $wsHost : $bugHost;
+            $wsH = $bugHost ?: ($wsHost ?: $targetAddress);
             if ($wsH !== '') $params['host'] = $wsH;
         } elseif ($network === 'grpc') {
             $params['serviceName'] = $grpcSettings['serviceName'] ?? 'grpc';
@@ -471,7 +458,7 @@ function xui_build_client_config_link($server, $uuid, $displayName, $inbound = n
         $params['type'] = $network;
         if ($network === 'ws') {
             $params['path'] = $path ?: '/';
-            $wsH = !empty($wsHost) ? $wsHost : $bugHost;
+            $wsH = $bugHost ?: ($wsHost ?: $targetAddress);
             if ($wsH !== '') $params['host'] = $wsH;
         } elseif ($network === 'grpc') {
             $params['serviceName'] = $grpcSettings['serviceName'] ?? 'grpc';
@@ -567,25 +554,6 @@ function xui_add_client($server, $uuid, $email, $expiryTimeStr, $displayName = '
     $inboundId = (int)($server['inbound_id'] ?: 1);
     $expiryMs = strtotime($expiryTimeStr) * 1000;
 
-    // Fetch inbound settings early to determine actual protocol, ensure full config parameters, and get Inbound Remark
-    $inbound = null;
-    $inbRes = xui_request($server, '/panel/api/inbounds/get/' . $inboundId, 'GET');
-    if (!empty($inbRes['data']['success']) && !empty($inbRes['data']['obj'])) {
-        $inbound = $inbRes['data']['obj'];
-    }
-
-    $inboundRemark = trim($inbound['remark'] ?? '');
-    if ($inboundRemark !== '') {
-        while (preg_match('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]*/iu', $displayName)) {
-            $displayName = preg_replace('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]*/iu', '', $displayName);
-        }
-    }
-    // ลบขีดล่าง (_) ออกทั้งหมด ให้เป็นช่องว่าง
-    $displayName = str_replace('_', ' ', $displayName);
-    $displayName = preg_replace('/\s+/u', ' ', $displayName);
-    $displayName = preg_replace('/\s*\|\s*/u', '|', $displayName);
-    $displayName = trim($displayName);
-
     $baseName = !empty($displayName) ? $displayName : $email;
     $targetEmail = xui_make_client_email($baseName);
     $finalEmail = $targetEmail;
@@ -637,7 +605,7 @@ function xui_add_client($server, $uuid, $email, $expiryTimeStr, $displayName = '
         $msg = $res['data']['msg'] ?? $res['error'] ?? '';
         if ((stripos($msg, 'already in use') !== false || stripos($msg, 'duplicate') !== false) && $attempt < $maxAttempts) {
             $attempt++;
-            $finalEmail = $targetEmail . " #" . $attempt;
+            $finalEmail = $targetEmail . "_#" . $attempt;
             continue;
         }
 
@@ -659,21 +627,11 @@ function xui_add_client($server, $uuid, $email, $expiryTimeStr, $displayName = '
         }
     }
 
-    // If inbound was not fetched yet, fetch it to ensure full config parameters
-    if ($inbound === null) {
-        $inbRes = xui_request($server, '/panel/api/inbounds/get/' . $inboundId, 'GET');
-        if (!empty($inbRes['data']['success']) && !empty($inbRes['data']['obj'])) {
-            $inbound = $inbRes['data']['obj'];
-        }
-    }
-
-    $linkRemark = $displayName ?: $server['name'];
-    $inboundRemark = trim($inbound['remark'] ?? '');
-    if ($inboundRemark !== '') {
-        while (preg_match('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]*/iu', $linkRemark)) {
-            $linkRemark = preg_replace('/^' . preg_quote($inboundRemark, '/') . '[\s\-_]*/iu', '', $linkRemark);
-        }
-        $linkRemark = "{$inboundRemark}-" . trim($linkRemark);
+    // Always fetch inbound settings to determine actual protocol and ensure full config parameters
+    $inbound = null;
+    $inbRes = xui_request($server, '/panel/api/inbounds/get/' . $inboundId, 'GET');
+    if (!empty($inbRes['data']['success']) && !empty($inbRes['data']['obj'])) {
+        $inbound = $inbRes['data']['obj'];
     }
 
     if (empty($configLink)) {
@@ -687,8 +645,7 @@ function xui_add_client($server, $uuid, $email, $expiryTimeStr, $displayName = '
         'success' => true,
         'email' => $finalEmail,
         'config_link' => $configLink,
-        'protocol' => $actualProtocol,
-        'display_name' => $linkRemark
+        'protocol' => $actualProtocol
     ];
 }
 
